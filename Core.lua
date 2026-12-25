@@ -30,15 +30,37 @@ A.canDraw = CLASSIC_API_VERSION ~= nil
 A.hasVanillaHelpers = SetUnitBlip ~= nil and RemapDisplayID ~= nil
 A.sheetSize = A.hasVanillaHelpers and 1024 or 512
 
--- Pack keys: server packs first by name, the official emoji last. A server emote wins if names clash.
-function A.PackOrder()
-  if A.order then return A.order end
-  A.order, A.lower = {}, {}
-  for key in pairs(DiscordEmoji or {}) do table.insert(A.order, key) end
-  table.sort(A.order, function(a, b)
+-- Every installed pack's key: server packs first by name, the official emoji last.
+function A.AllPacks()
+  if A.all then return A.all end
+  A.all = {}
+  for key in pairs(DiscordEmoji or {}) do table.insert(A.all, key) end
+  table.sort(A.all, function(a, b)
     if (a == "discord") ~= (b == "discord") then return b == "discord" end
     return string.lower(a) < string.lower(b)
   end)
+  return A.all
+end
+
+-- Packs are on unless turned off, so a new one works straight away.
+function A.PackOn(key)
+  return not (DiscordEmojiDB.packsOff and DiscordEmojiDB.packsOff[key])
+end
+
+function A.SetPack(key, on)
+  DiscordEmojiDB.packsOff = DiscordEmojiDB.packsOff or {}
+  DiscordEmojiDB.packsOff[key] = not on or nil
+  A.order = nil
+  A.PacksChanged()
+end
+
+-- The packs that are on, in the same order. A server emote wins if names clash.
+function A.PackOrder()
+  if A.order then return A.order end
+  A.order, A.lower = {}, {}
+  for _, key in ipairs(A.AllPacks()) do
+    if A.PackOn(key) then table.insert(A.order, key) end
+  end
   for _, key in ipairs(A.order) do
     if key ~= "discord" then  -- official names are all lower case already
       for name in pairs(DiscordEmoji[key].emoji) do

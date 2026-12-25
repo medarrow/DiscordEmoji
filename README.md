@@ -26,6 +26,7 @@ Shows Discord emoji and server emotes in the chat of a 1.12 (Turtle WoW) client,
 |---|---|
 | `/emoji` | open or close the picker; its gear button opens the settings |
 | `/emoji size 18` | size in chat, 10 to 32 (new messages only) |
+| `/emoji pack OwO` | turn a pack on or off; `/emoji pack` lists them |
 | `/emoji animate` | animation on or off |
 | `/emoji suggest` | suggestions while typing on or off |
 | `/emoji button` | the button in the chat box on or off |
@@ -54,8 +55,9 @@ lines like `DEmoji,+,1a2b3c4d,heart`.
 
 ## Packs
 
-`Packs` holds one index and a set of textures for each pack; `Packs.xml` lists them. To remove a pack, delete its
-line in `Packs.xml` and its files.
+`Packs` holds one index and a set of textures for each pack; `Packs.xml` lists them. You can turn
+packs on and off in the settings. Emoji from a pack that is off show as plain `:names:`. To remove a pack for good,
+delete its line in `Packs.xml` and its files.
 
 If a server emote and an official emoji share a name, the server emote is shown.
 

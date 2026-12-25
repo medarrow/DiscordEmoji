@@ -254,7 +254,7 @@ function A.Favorites()
   local list, has = {}, {}
   local used = DiscordEmojiDB.used or {}
   for name in pairs(used) do
-    if A.Find(name) then table.insert(list, name) end  -- its pack may be gone
+    if A.Find(name) then table.insert(list, name) end  -- its pack may be gone or off
   end
   table.sort(list, function(a, b)
     if used[a] ~= used[b] then return used[a] > used[b] end
@@ -263,7 +263,19 @@ function A.Favorites()
   while list[4] do table.remove(list) end
   for _, name in ipairs(list) do has[name] = true end
   for _, name in ipairs({"thumbsup", "heart", "joy"}) do
-    if not list[3] and not has[name] then table.insert(list, name) end
+    if not list[3] and not has[name] and A.Find(name) then
+      table.insert(list, name)
+      has[name] = true
+    end
+  end
+  local first = DiscordEmoji[A.PackOrder()[1]]
+  if not list[3] and first then  -- the official pack is off or missing
+    local names = {}
+    for name, e in pairs(first.emoji) do
+      if not e.nocommand and not has[name] then table.insert(names, name) end
+    end
+    table.sort(names)
+    while not list[3] and names[1] do table.insert(list, table.remove(names, 1)) end
   end
   return list
 end

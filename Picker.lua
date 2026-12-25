@@ -125,8 +125,12 @@ local function Search()
   end)
   packButton:SetText(packIndex == 0 and "All packs" or DiscordEmoji[order[packIndex]].name)
   title:SetText(target and ("React to " .. target.author) or "Discord Emoji")
-  footer:SetText(table.getn(shown) .. " emoji.  " ..
-    (target and "Click one to react." or "Click to add, Shift-click to add and close."))
+  if table.getn(order) == 0 then
+    footer:SetText("Every pack is off. The gear has the settings.")
+  else
+    footer:SetText(table.getn(shown) .. " emoji.  " ..
+      (target and "Click one to react." or "Click to add, Shift-click to add and close."))
+  end
   FauxScrollFrame_SetOffset(scroll, 0)
   DiscordEmojiScrollScrollBar:SetValue(0)
   Refresh()
@@ -188,6 +192,11 @@ picker:SetScript("OnUpdate", function()
   end
 end)
 
+function A.PacksChanged()
+  packIndex = 0
+  if picker:IsVisible() then Search() end
+end
+
 function A.TogglePicker()
   if picker:IsVisible() then picker:Hide() else picker:Show() end
 end
@@ -219,11 +228,12 @@ open:SetScript("OnLeave", function()
   GameTooltip:Hide()
 end)
 
--- A picture to stand for emoji in general.
+-- A picture to stand for emoji in general, whichever packs are on.
 function A.Sample()
-  local e, pack = A.Find("grinning")
+  local pack = DiscordEmoji and DiscordEmoji.discord
+  local e = pack and pack.emoji.grinning
   if not e then  -- no official pack: use any emoji
-    pack = DiscordEmoji and DiscordEmoji[A.PackOrder()[1]]
+    pack = DiscordEmoji and DiscordEmoji[A.AllPacks()[1]]
     if pack then _, e = next(pack.emoji) end
   end
   return e, pack

@@ -12,7 +12,7 @@ local function Handler(link)
 end
 
 function A.PackLabel(pack)
-  if not pack then return "Not in your packs" end
+  if not pack then return "Not in your packs, or its pack is off" end
   return pack.server and ("Discord server: " .. pack.name) or pack.name
 end
 
