@@ -1,0 +1,15 @@
+## Interface: 11200
+## Title: Discord Emoji
+## Notes: Shows Discord emoji and server emotes in chat. Type :name: to use one, or /emoji to pick from a window. Hover a message to react to it. Needs ClassicAPI.
+## Version: 1.0.0
+## SavedVariables: DiscordEmojiDB
+
+Core.lua
+Packs\Packs.xml
+Chat.lua
+Tip.lua
+Links.lua
+React.lua
+Suggest.lua
+Picker.lua
+Options.lua
