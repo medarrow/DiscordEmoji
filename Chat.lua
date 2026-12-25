@@ -15,7 +15,7 @@ end
 function A.Picture(e, pack)
   local size = A.Get("size")
   if e.markupSize ~= size then
-    e.markupSize = size
+    e.markupSize, e.pack = size, pack
     if e.frames then
       e.markup = {}
       for i, frame in ipairs(e.frames) do
@@ -81,12 +81,26 @@ function A.Replace(text, bare)
   return out .. plain, moving or m
 end
 
--- The same text whichever frame its animated emoji are on, to recognise a line by.
+local OURS = "^(|T[^:]+\\DiscordEmoji\\Packs\\[^:]+):%d+:%d+(:.+)$"
+
+-- The same text whatever size its emoji are and whichever frame they are on, to recognise a line by.
 function A.Still(text)
   if not find(text, "|T", 1, true) then return text end
   return (gsub(text, "|T[^|]+|t", function(markup)
     local e = animated[markup]
-    return e and ("<" .. tostring(e) .. ">") or markup
+    if e then return "<" .. tostring(e) .. ">" end
+    return (gsub(markup, OURS, "%1%2"))
+  end))
+end
+
+-- The same text with its emoji at the size set now.
+function A.Resize(text)
+  if not find(text, "|T", 1, true) then return text end
+  local size = A.Get("size")
+  return (gsub(text, "|T[^|]+|t", function(markup)
+    local e = animated[markup]
+    if e then return A.Picture(e, e.pack) end
+    return (gsub(markup, OURS, "%1:" .. size .. ":" .. size .. "%2"))
   end))
 end
 
@@ -114,17 +128,65 @@ function A.HookFrame(frame)
   frame.AddMessage = function(self, text, a1, a2, a3, a4, a5)
     if A.IsWire(text) then return end
     local shown, moving = A.Replace(text)
+    local message, chips
     if type(shown) == "string" then
       local alsoMoving
-      shown, alsoMoving = A.NoteLine(self, text, shown)
+      message, chips, alsoMoving = A.NoteMessage(text)
       moving = moving or alsoMoving
     end
-    self:DiscordEmojiAddMessage(shown, a1, a2, a3, a4, a5)
+    if message then
+      local count = self:GetNumMessages()
+      local last = self:GetMessageInfo(count)
+      self:DiscordEmojiAddMessage(shown .. chips, a1, a2, a3, a4, a5)
+      A.NoteLine(self, message, chips, count, last)
+    else
+      self:DiscordEmojiAddMessage(shown, a1, a2, a3, a4, a5)
+    end
     if moving then A.Watch(self) end
   end
 end
 
--- Hooked now, before the addons after us in the alphabet: chat addons then still see the plain text.
+-- The game's own AddMessage, from a frame no addon has hooked: a line put back must not get a second timestamp.
+local plainAdd = CreateFrame("ScrollingMessageFrame").AddMessage
+
+-- Change lines already in a chat window. change(text, number) returns the new text, or nil to leave a line alone.
+function A.EditLines(frame, change)
+  if not frame.GetMessageInfo or not frame.RemoveMessagesByPredicate then return end
+  local count = frame:GetNumMessages()
+  local new, first = {}, nil
+  for i = 1, count do
+    local text = frame:GetMessageInfo(i)
+    local changed = text and change(text, i)
+    if changed and changed ~= text then
+      new[i] = changed
+      first = first or i
+    end
+  end
+  if not first then return end
+  -- Take out the first changed line and everything newer, then put them back.
+  local kept = {}
+  for i = first, count do
+    local text, r, g, b, x1, x2, x3, x4 = frame:GetMessageInfo(i)
+    table.insert(kept, {new[i] or text or "", r, g, b, x1, x2, x3, x4})
+  end
+  local offset, n = frame:GetScrollOffset(), 0
+  frame:RemoveMessagesByPredicate(function()
+    n = n + 1
+    return n >= first
+  end)
+  for _, m in ipairs(kept) do plainAdd(frame, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]) end
+  frame:SetScrollOffset(offset)
+end
+
+-- Redraw what is already in chat at a new size. Waits a moment, as the slider sends many sizes in a row.
+local resizeAt
+function A.SizeChanged() resizeAt = GetTime() + 0.15 end
+
+local function ResizeChat()
+  for frame in pairs(A.frames) do A.EditLines(frame, A.Resize) end
+end
+
+-- Hooked now. Chat addons may be hooked before or after us (pfUI can be either), so the text can still change on its way in.
 for i = 1, NUM_CHAT_WINDOWS do A.HookFrame(getglobal("ChatFrame" .. i)) end
 
 local function NextFrame(markup)
@@ -149,19 +211,24 @@ end
 -- Speech bubbles -------------------------------------------------------------
 
 local bubblesUntil = 0
-local GetBubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles
+local hasBubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles
 
-local function UpdateBubbles()
-  for _, bubble in ipairs(GetBubbles()) do
-    for _, line in ipairs(A.CollectLines(bubble)) do
-      local text = line:GetText()
-      if text then
-        local shown = A.Replace(text, true)
-        if shown ~= text then line:SetText(shown) end
-        if A.Get("animate") then AnimateLine(line) end
-      end
+-- The game's own text is on the bubble itself. pfUI and others hide it and show a copy on a frame of their own inside.
+local function UpdateBubble(frame, depth)
+  for _, line in ipairs(A.CollectLines(frame)) do
+    local text = line:GetText()
+    if text then
+      local shown = A.Replace(text, true)
+      if shown ~= text then line:SetText(shown) end
+      if A.Get("animate") then AnimateLine(line) end
     end
   end
+  if depth == 0 then return end
+  for _, child in ipairs({frame:GetChildren()}) do UpdateBubble(child, depth - 1) end
+end
+
+local function UpdateBubbles()
+  for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles()) do UpdateBubble(bubble, 3) end
 end
 
 -- Ticker ---------------------------------------------------------------------
@@ -172,6 +239,10 @@ ticker:SetScript("OnUpdate", function()
   wait = wait - arg1
   if wait > 0 then return end
   wait = 0.04
+  if resizeAt and GetTime() >= resizeAt then
+    resizeAt = nil
+    ResizeChat()
+  end
   if GetTime() < bubblesUntil then UpdateBubbles() end
   if not next(windows) or not A.Get("animate") then return end
   resync = resync + 1
@@ -191,7 +262,7 @@ ticker:SetScript("OnUpdate", function()
 end)
 
 ticker:RegisterEvent("PLAYER_LOGIN")
-if GetBubbles and A.canDraw then
+if hasBubbles and A.canDraw then
   for _, event in ipairs({"SAY", "YELL", "PARTY", "MONSTER_SAY", "MONSTER_YELL"}) do
     ticker:RegisterEvent("CHAT_MSG_" .. event)
   end

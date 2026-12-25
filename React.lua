@@ -114,15 +114,31 @@ local function Remember(message, shown, base)
   lines[key] = {message = message, base = base}
 end
 
--- Chat.lua calls this for every line on its way into a chat window.
-function A.NoteLine(frame, original, shown)
-  if not Enabled() then return shown end
-  local message = CurrentMessage(original)
-  if not message then return shown end
+-- Chat.lua calls this for every line on its way into a chat window. Returns the message, its reactions as text,
+-- and whether any of them is animated.
+function A.NoteMessage(original)
+  local message = Enabled() and CurrentMessage(original)
+  if message then return message, Chips(message) end
+end
+
+-- Then this once the line is in, with how many lines there were before and the last one of them. Other addons may have
+-- added a timestamp or colours after us, so what counts is the text the window ended up with.
+function A.NoteLine(frame, message, chips, countBefore, lastBefore)
+  local count = frame:GetNumMessages()
+  local text = frame:GetMessageInfo(count)
+  if not text then return end
+  if count == countBefore and text == lastBefore then  -- a filter dropped it, unless it repeats the line before
+    local line = lines[A.Still(text)]
+    if not line or line.message.hash ~= message.hash then return end
+  end
+  local base = text
+  if chips ~= "" then
+    local from = string.len(text) - string.len(chips)
+    if sub(text, from + 1) ~= chips then return end
+    base = sub(text, 1, from)
+  end
   message.frames[frame] = true
-  local chips, moving = Chips(message)
-  Remember(message, shown .. chips, shown)
-  return shown .. chips, moving
+  Remember(message, text, base)
 end
 
 -- Our own lines in LFT are for addons, not for reading.
@@ -131,12 +147,10 @@ function A.IsWire(text)
     sub(arg1, 1, 7) == PREFIX .. "," and find(text, arg1, 1, true)
 end
 
--- Redraw a message with its reactions: take it and everything newer out, then put them back.
+-- Redraw a message with its reactions.
 local function Redraw(frame, message)
-  local add = frame.DiscordEmojiAddMessage
-  local count = frame:GetNumMessages()
   local at, base
-  for i = count, 1, -1 do
+  for i = frame:GetNumMessages(), 1, -1 do
     local text = frame:GetMessageInfo(i)
     local line = text and lines[A.Still(text)]
     if line and line.message == message then
@@ -148,23 +162,10 @@ local function Redraw(frame, message)
     message.frames[frame] = nil  -- scrolled out of the window's memory
     return
   end
-  local kept = {}
-  for i = at, count do
-    local text, r, g, b, x1, x2, x3, x4 = frame:GetMessageInfo(i)
-    table.insert(kept, {text, r, g, b, x1, x2, x3, x4})
-  end
   local chips, moving = Chips(message)
-  kept[1][1] = base .. chips
-  Remember(message, kept[1][1], base)
-
-  local offset = frame:GetScrollOffset()
-  local n = 0
-  frame:RemoveMessagesByPredicate(function()
-    n = n + 1
-    return n >= at
-  end)
-  for _, m in ipairs(kept) do add(frame, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]) end
-  frame:SetScrollOffset(offset)
+  local text = A.Resize(base) .. chips
+  Remember(message, text, base)
+  A.EditLines(frame, function(_, i) return i == at and text end)
   if moving then A.Watch(frame) end
 end
 

@@ -43,7 +43,7 @@ Shows Discord emoji and server emotes in the chat of a 1.12 (Turtle WoW) client,
 | | |
 |---|---|
 | `/emoji` | open or close the picker; its gear button opens the settings |
-| `/emoji size 18` | size in chat, 10 to 32 (new messages only) |
+| `/emoji size 18` | size in chat, 10 to 32 |
 | `/emoji pack OwO` | turn a pack on or off; `/emoji pack` lists them |
 | `/emoji animate` | animation on or off |
 | `/emoji suggest` | suggestions while typing on or off |

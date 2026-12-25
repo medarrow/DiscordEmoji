@@ -114,14 +114,17 @@ slider:SetScript("OnValueChanged", function()
   DiscordEmojiSizeSliderText:SetText("Size in chat: " .. size)
   preview:SetWidth(size)
   preview:SetHeight(size)
-  if size ~= A.Get("size") then DiscordEmojiDB.size = size end
+  if size ~= A.Get("size") then
+    DiscordEmojiDB.size = size
+    A.SizeChanged()
+  end
 end)
 
 local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 hint:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -206)
 hint:SetWidth(222)
 hint:SetJustifyH("LEFT")
-hint:SetText("Size and packs apply to new messages.")
+hint:SetText("Turning packs on or off applies to new messages.")
 
 local packTitle = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 packTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -230)
@@ -198,7 +201,8 @@ SlashCmdList["DISCORDEMOJI"] = function(msg)
     if size and size >= 10 and size <= 32 then
       DiscordEmojiDB.size = math.floor(size)
       slider:SetValue(DiscordEmojiDB.size)
-      A.Print("New messages will show emoji at size " .. DiscordEmojiDB.size .. ".")
+      A.SizeChanged()
+      A.Print("Emoji in chat are now size " .. DiscordEmojiDB.size .. ".")
     else
       A.Print("Give a size from 10 to 32, like /emoji size 20.")
     end
