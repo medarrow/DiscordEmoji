@@ -1,2 +1,3 @@
 *.blp binary
 *.tga binary
+docs export-ignore
