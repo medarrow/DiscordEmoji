@@ -261,6 +261,24 @@ ticker:SetScript("OnUpdate", function()
   end
 end)
 
+-- WIM makes its whisper windows as they are needed, and calls WIM_SetWindowProps on each before its first message.
+local function HookWIM()
+  if not WIM_Windows or not WIM_SetWindowProps then return end
+  local function Hook(window)
+    local box = window and window:GetName() and getglobal(window:GetName() .. "ScrollingMessageFrame")
+    if box then
+      A.HookFrame(box)
+      A.HookLinks(box)
+    end
+  end
+  for _, info in pairs(WIM_Windows) do Hook(getglobal(info.frame)) end
+  local props = WIM_SetWindowProps
+  WIM_SetWindowProps = function(window)
+    props(window)
+    Hook(window)
+  end
+end
+
 ticker:RegisterEvent("PLAYER_LOGIN")
 if hasBubbles and A.canDraw then
   for _, event in ipairs({"SAY", "YELL", "PARTY", "MONSTER_SAY", "MONSTER_YELL"}) do
@@ -272,19 +290,7 @@ ticker:SetScript("OnEvent", function()
     if find(arg1 or "", ":[^%s:|]+:") then bubblesUntil = GetTime() + 15 end
     return
   end
-  -- WIM makes its whisper windows as they are needed.
-  if WIM_Windows then
-    local create = CreateFrame
-    CreateFrame = function(kind, name, parent, template)
-      local frame = create(kind, name, parent, template)
-      local box = name and getglobal(name .. "ScrollingMessageFrame")
-      if box then
-        A.HookFrame(box)
-        A.HookLinks(box)
-      end
-      return frame
-    end
-  end
+  HookWIM()
   if not A.canDraw then
     A.Print("ClassicAPI isn't loaded, so emoji show as plain :names:. Get it from github.com/brues-code/ClassicAPI.")
   end
